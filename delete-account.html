@@ -23,6 +23,18 @@ a{color:var(--link);font-weight:600;text-decoration:none}
 a:hover,a:focus-visible{text-decoration:underline}
 .links{margin:0 4px 32px}
 footer{margin:0 4px;font-size:15px;color:var(--label2)}
+[hidden]{display:none!important}
+.card>*+*{margin-top:12px}
+.btns{display:grid;gap:10px}
+.b{appearance:none;width:100%;border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:600;cursor:pointer}
+.b:disabled{opacity:.45;cursor:default}
+.apple{background:#000;color:#fff}
+.google{background:#fff;color:#1F1F1F;border:1px solid #747775}
+.danger{background:rgba(255,59,48,0.12);color:#FF3B30}
+.warn,.msg{font-weight:600}
+.warn{color:#FF3B30}
+input{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--label2);background:var(--bg);color:var(--label)}
+@media (prefers-color-scheme:dark){.apple{background:#fff;color:#000}.google{background:#131314;color:#E3E3E3;border-color:#8E918F}.danger{background:rgba(255,69,58,0.2);color:#FF453A}.warn{color:#FF453A}}
 </style>
 </head>
 <body>
@@ -51,11 +63,155 @@ footer{margin:0 4px;font-size:15px;color:var(--label2)}
 
 <h2>웹에서 요청하기</h2>
 <section class="card">
-<p>앱을 쓸 수 없을 때 이 페이지에서 로그인해 요청하는 기능을 준비 중이에요.</p>
+<p id="lead">앱을 쓸 수 없을 때 이 페이지에서 로그인해 요청하는 기능을 준비 중이에요.</p>
+<div id="login" class="btns" hidden>
+<button type="button" class="b apple" data-provider="apple">Apple로 계속</button>
+<button type="button" class="b google" data-provider="google">Google로 계속</button>
+</div>
+<p id="who" hidden></p>
+<p id="warn" class="warn" hidden></p>
+<input id="pet" type="text" placeholder="반려견 이름" aria-label="반려견 이름" autocomplete="off" hidden>
+<div id="goBox" class="btns" hidden><button type="button" class="b danger" id="go">계정 삭제</button></div>
+<p id="msg" class="msg" role="status" hidden></p>
 </section>
 
 <p class="links"><a href="privacy.html">개인정보 처리방침 →</a></p>
 <footer>빼꼼 · 운영 김도우</footer>
 </main>
+<script type="module">
+// 웹에서 계정 삭제 요청 (작업 B4, CR-002 ②·CR-009): 로그인 → 앱과 같은 서버 함수로 확인·요청 (via 'web').
+// - FIREBASE = 운영(bbaekkom-prod) 웹 앱 '빼꼼 계정 삭제 요청' 설정 (운영 배포 2026-12-10, CR-009). 이 값이 있으면 로그인 버튼과 문장 '…요청할 수 있어요'가 보임.
+//   브라우저용 키는 공개 값이고, 쓸 수 있는 주소는 콘솔의 키 사용처 제한으로 막음 (CR-002 조건 3, CR-009 ①). null로 되돌리면 '준비 중' 문장만.
+// - 로그인은 이 페이지 안에서만 (기기에 남기지 않음, 새로 고침 = 로그아웃). 이메일은 화면에만 (기록·주소창에 남기지 않음).
+// - PC 시험만: 127.0.0.1에서 ?emulator&auth=포트&functions=포트 → Firebase 에뮬레이터 (demo 프로젝트).
+// - 문구 = 앱과 같은 말 (빼꼼 앱 features/account/copy.ts DELETE·MSG, features/family/copy.ts MSG.lastAdmin).
+const FIREBASE = {
+  apiKey: 'AIzaSyDqyJleEL1AikPzygoORULshDqm033chJ8',
+  authDomain: 'bbaekkom-prod.firebaseapp.com',
+  projectId: 'bbaekkom-prod',
+  appId: '1:552727358185:web:06c48acc43a0d5ff8bde78',
+};
+const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+const T = {
+  ready: '앱을 쓸 수 없을 때 이 페이지에서 로그인해 요청할 수 있어요.',
+  who: '로그인한 계정: ',
+  alone: '가족 데이터 전체가 지워져요 · 반려견 이름을 입력해 확인하세요',
+  lastAdmin: '관리자가 1명뿐이에요. 다른 사람을 먼저 관리자로 지정하세요',
+  done: '요청을 받았어요 · 30일 안에 처리',
+  loginFailed: '로그인하지 못했어요. 잠시 뒤 다시 시도하세요',
+  mismatch: '본인 확인을 하지 못했어요. 같은 계정으로 다시 로그인하세요',
+  failed: '계정 삭제를 요청하지 못했어요. 잠시 뒤 다시 시도하세요',
+};
+const $ = (id) => document.getElementById(id);
+const show = (id, on) => { $(id).hidden = !on; };
+const say = (text) => { $('msg').textContent = text; show('msg', !!text); };
+const q = new URLSearchParams(location.search);
+const emulator = q.has('emulator') && ['127.0.0.1', 'localhost'].includes(location.hostname);
+const config = emulator
+  ? { apiKey: 'demo-key', authDomain: 'demo-bbaekkom.firebaseapp.com', projectId: 'demo-bbaekkom', appId: 'demo' }
+  : FIREBASE;
+if (config) start(config).catch(() => say(T.failed));
+
+async function start(config) {
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(SDK + 'firebase-app.js'),
+    import(SDK + 'firebase-auth.js'),
+    import(SDK + 'firebase-functions.js'),
+  ]);
+  const app = initializeApp(config);
+  const auth = A.initializeAuth(app, {
+    persistence: A.inMemoryPersistence,
+    popupRedirectResolver: A.browserPopupRedirectResolver,
+  });
+  const fns = F.getFunctions(app, 'asia-northeast3');
+  if (emulator) {
+    A.connectAuthEmulator(auth, 'http://127.0.0.1:' + (q.get('auth') || '9099'), { disableWarnings: true });
+    F.connectFunctionsEmulator(fns, '127.0.0.1', Number(q.get('functions') || '5001'));
+  }
+  const check = F.httpsCallable(fns, 'checkAccountDeletion');
+  const request = F.httpsCallable(fns, 'requestAccountDeletion');
+  let found = null; // { case: 'ok'|'last-admin'|'alone', petName }
+
+  const alone = () => found !== null && found.case === 'alone';
+  // 앱과 같은 비교 (@bbaekkom/core petNameMatches): 앞뒤 빈칸만 무시
+  const canGo = () => found !== null && found.case !== 'last-admin'
+    && (!alone() || (found.petName.trim() !== '' && $('pet').value.trim() === found.petName.trim()));
+  const busy = (on) => { for (const b of document.querySelectorAll('.b')) b.disabled = on || (b.id === 'go' && !canGo()); };
+  const render = () => {
+    const last = found.case === 'last-admin';
+    show('login', false);
+    show('who', true);
+    $('warn').textContent = last ? T.lastAdmin : alone() ? T.alone : '';
+    show('warn', last || alone());
+    show('pet', alone());
+    show('goBox', !last);
+    busy(false);
+  };
+  // 처음으로 (로그아웃) + 안내 1줄
+  const reset = async (text) => {
+    found = null;
+    $('pet').value = '';
+    $('who').textContent = '';
+    for (const id of ['who', 'warn', 'pet', 'goBox']) show(id, false);
+    await A.signOut(auth).catch(() => {});
+    show('login', true);
+    say(text);
+  };
+
+  $('lead').textContent = T.ready;
+  show('login', true);
+
+  for (const b of $('login').querySelectorAll('button')) {
+    b.addEventListener('click', async () => {
+      const apple = b.dataset.provider === 'apple';
+      const provider = apple ? new A.OAuthProvider('apple.com') : new A.GoogleAuthProvider();
+      provider.setCustomParameters(apple ? { locale: 'ko' } : { prompt: 'select_account' });
+      say('');
+      busy(true);
+      let user;
+      try {
+        ({ user } = await A.signInWithPopup(auth, provider));
+      } catch (e) {
+        const code = (e && e.code) || '';
+        busy(false);
+        if (!/popup-closed-by-user|cancelled-popup-request/.test(code)) say(T.loginFailed);
+        return;
+      }
+      $('who').textContent = T.who + (user.email || '—');
+      try {
+        found = (await check({})).data;
+        render();
+      } catch {
+        await reset(T.failed);
+        busy(false);
+      }
+    });
+  }
+
+  $('pet').addEventListener('input', () => busy(false));
+
+  $('go').addEventListener('click', async () => {
+    if (!canGo()) return;
+    say('');
+    busy(true);
+    try {
+      await request(alone() ? { via: 'web', petName: $('pet').value } : { via: 'web' });
+    } catch (e) {
+      const reason = e && e.details && e.details.reason;
+      if (reason === 'recent-login') await reset(T.mismatch);
+      else if (reason === 'last-admin') { found = { case: 'last-admin', petName: '' }; render(); }
+      else if (reason === 'pet-name') say(T.alone);
+      else say(T.failed);
+      busy(false);
+      return;
+    }
+    found = null;
+    $('who').textContent = '';
+    for (const id of ['login', 'who', 'warn', 'pet', 'goBox']) show(id, false);
+    await A.signOut(auth).catch(() => {});
+    say(T.done);
+  });
+}
+</script>
 </body>
 </html>
