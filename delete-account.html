@@ -80,12 +80,17 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px so
 </main>
 <script type="module">
 // 웹에서 계정 삭제 요청 (작업 B4, CR-002 ②·CR-009): 로그인 → 앱과 같은 서버 함수로 확인·요청 (via 'web').
-// - FIREBASE = 운영(bbaekkom-prod) 웹 앱 설정. 운영 배포 때 넣음 → 그때 로그인 버튼과 문장 '…요청할 수 있어요'가 보임.
-//   비어 있으면 지금처럼 '준비 중' 문장만 (CR-009 조건: 문장 교체는 기능이 실제로 켜지는 운영 배포 때).
+// - FIREBASE = 운영(bbaekkom-prod) 웹 앱 '빼꼼 계정 삭제 요청' 설정 (운영 배포 2026-12-10, CR-009). 이 값이 있으면 로그인 버튼과 문장 '…요청할 수 있어요'가 보임.
+//   브라우저용 키는 공개 값이고, 쓸 수 있는 주소는 콘솔의 키 사용처 제한으로 막음 (CR-002 조건 3, CR-009 ①). null로 되돌리면 '준비 중' 문장만.
 // - 로그인은 이 페이지 안에서만 (기기에 남기지 않음, 새로 고침 = 로그아웃). 이메일은 화면에만 (기록·주소창에 남기지 않음).
 // - PC 시험만: 127.0.0.1에서 ?emulator&auth=포트&functions=포트 → Firebase 에뮬레이터 (demo 프로젝트).
 // - 문구 = 앱과 같은 말 (빼꼼 앱 features/account/copy.ts DELETE·MSG, features/family/copy.ts MSG.lastAdmin).
-const FIREBASE = null;
+const FIREBASE = {
+  apiKey: 'AIzaSyDqyJleEL1AikPzygoORULshDqm033chJ8',
+  authDomain: 'bbaekkom-prod.firebaseapp.com',
+  projectId: 'bbaekkom-prod',
+  appId: '1:552727358185:web:06c48acc43a0d5ff8bde78',
+};
 const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const T = {
   ready: '앱을 쓸 수 없을 때 이 페이지에서 로그인해 요청할 수 있어요.',
