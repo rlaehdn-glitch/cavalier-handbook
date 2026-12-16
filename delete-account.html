@@ -85,6 +85,9 @@ input{width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px so
 // - 로그인은 이 페이지 안에서만 (기기에 남기지 않음, 새로 고침 = 로그아웃). 이메일은 화면에만 (기록·주소창에 남기지 않음).
 // - PC 시험만: 127.0.0.1에서 ?emulator&auth=포트&functions=포트 → Firebase 에뮬레이터 (demo 프로젝트).
 // - 문구 = 앱과 같은 말 (빼꼼 앱 features/account/copy.ts DELETE·MSG, features/family/copy.ts MSG.lastAdmin).
+// - Apple 로그인 폐기 (작업 B1b, CR-018 ③): 계정에 apple.com이 연결돼 있으면 (Google로 들어왔어도) 삭제 요청 전에 폐기.
+//   순서 = 다시 로그인 → 폐기 → 삭제 요청. 토큰은 Apple 로그인 결과에서만 받고 화면·기록에 남기지 않음.
+//   폐기에 실패하면 요청하지 않음 (T.failed). Apple 창을 닫으면 아무 일도 하지 않음.
 const FIREBASE = {
   apiKey: 'AIzaSyDqyJleEL1AikPzygoORULshDqm033chJ8',
   authDomain: 'bbaekkom-prod.firebaseapp.com',
@@ -131,6 +134,7 @@ async function start(config) {
   const check = F.httpsCallable(fns, 'checkAccountDeletion');
   const request = F.httpsCallable(fns, 'requestAccountDeletion');
   let found = null; // { case: 'ok'|'last-admin'|'alone', petName }
+  let appleToken = null; // Apple로 로그인했을 때 받은 토큰 (폐기에만 씀, 쓰면 버림)
 
   const alone = () => found !== null && found.case === 'alone';
   // 앱과 같은 비교 (@bbaekkom/core petNameMatches): 앞뒤 빈칸만 무시
@@ -150,6 +154,7 @@ async function start(config) {
   // 처음으로 (로그아웃) + 안내 1줄
   const reset = async (text) => {
     found = null;
+    appleToken = null;
     $('pet').value = '';
     $('who').textContent = '';
     for (const id of ['who', 'warn', 'pet', 'goBox']) show(id, false);
@@ -170,7 +175,9 @@ async function start(config) {
       busy(true);
       let user;
       try {
-        ({ user } = await A.signInWithPopup(auth, provider));
+        const result = await A.signInWithPopup(auth, provider);
+        user = result.user;
+        appleToken = apple ? (A.OAuthProvider.credentialFromResult(result)?.accessToken ?? null) : null;
       } catch (e) {
         const code = (e && e.code) || '';
         busy(false);
@@ -190,10 +197,45 @@ async function start(config) {
 
   $('pet').addEventListener('input', () => busy(false));
 
+  // Apple 로그인 폐기 (CR-018 ③). 결과: 'ok'(폐기함 또는 Apple 연결 없음)·'cancelled'·'mismatch'·'login-failed'·'failed'
+  const revokeApple = async () => {
+    const user = auth.currentUser;
+    if (!user || !user.providerData.some((p) => p.providerId === 'apple.com')) return 'ok';
+    let token = appleToken;
+    appleToken = null;
+    if (!token) {
+      // Google로 들어왔거나 토큰이 없으면 Apple로 다시 로그인해 받음
+      const provider = new A.OAuthProvider('apple.com');
+      provider.setCustomParameters({ locale: 'ko' });
+      try {
+        const result = await A.reauthenticateWithPopup(user, provider);
+        token = A.OAuthProvider.credentialFromResult(result)?.accessToken ?? null;
+      } catch (e) {
+        const code = (e && e.code) || '';
+        if (/popup-closed-by-user|cancelled-popup-request/.test(code)) return 'cancelled';
+        return /user-mismatch/.test(code) ? 'mismatch' : 'login-failed';
+      }
+    }
+    if (!token) return 'failed';
+    try {
+      await A.revokeAccessToken(auth, token);
+      return 'ok';
+    } catch {
+      return 'failed';
+    }
+  };
+
   $('go').addEventListener('click', async () => {
     if (!canGo()) return;
     say('');
     busy(true);
+    const revoked = await revokeApple();
+    if (revoked !== 'ok') {
+      const text = { mismatch: T.mismatch, 'login-failed': T.loginFailed, failed: T.failed };
+      say(text[revoked] || '');
+      busy(false);
+      return;
+    }
     try {
       await request(alone() ? { via: 'web', petName: $('pet').value } : { via: 'web' });
     } catch (e) {
