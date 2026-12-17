@@ -1982,6 +1982,7 @@ body.alb-sel #bnav{display:none;}
 
   <div id="homeNotice"></div>
   <div id="homeChat"></div>
+  <div id="boardCard"></div>   <!-- V7.3.0 호텔링 모드 -->
 
   <div class="card nowc" id="nowCard">
     <div id="nowAct"></div>
@@ -3054,6 +3055,20 @@ body.alb-sel #bnav{display:none;}
       <div class="field"><label>등록번호 (동물등록 후 기입)</label><input type="text" id="pfReg" placeholder="동물등록번호"></div>
     </div>
     <p class="muted small">분양계약서 내용(빼꼼 · 2026.05.20생 · 입양 2026.07.25 · 등록번호 410160013217268)이 자동으로 채워져 있습니다. 고치면 그대로 저장되고 상대 기기에도 반영됩니다.</p>
+  </div>
+
+  <h3 class="sec" id="bdSec">호텔링 모드 <span class="muted small">맡겨 둔 동안 홈을 '호텔링 중' 화면으로 바꾸고 식사·배변·수면·산책 기록과 알림을 쉬게 합니다. 사진·영상은 그대로 올릴 수 있어요. 두 폰에 같이 적용됩니다.</span></h3>
+  <div class="card bd-set" id="bdSet">
+    <div class="grid2">
+      <div class="field"><label for="bdFrom">맡긴 날</label><input type="date" id="bdFrom"></div>
+      <div class="field"><label for="bdTo">데려오는 날</label><input type="date" id="bdTo"></div>
+    </div>
+    <div class="field"><label for="bdPlace">맡긴 곳</label><input type="text" id="bdPlace" placeholder="예: 도그스테이"></div>
+    <p class="muted small" id="bdStat" style="margin:8px 0 0;"></p>
+    <div class="row" style="margin-top:10px; gap:8px;">
+      <button class="btn sm" id="bdSave" type="button" data-bd="save">호텔링 시작</button>
+      <button class="btn sm ghost" id="bdEnd" type="button" data-bd="end" hidden>호텔링 끝내기</button>
+    </div>
   </div>
 
   <h3 class="sec">화면 <span class="muted small">이 기기에만 적용</span></h3>
@@ -4766,8 +4781,8 @@ if(window.customElements && !customElements.get('video-stream')){ customElements
 /* V5.8 (2026-08-21): 접종 실기록 반영(2차 08.07 종합+코로나1차, 3차 08.21 종합+코로나2차, 4차 09.04 예약, 넥스가드 스펙트라 매월 21일, 코로나 보강 2027.08.21),
    04장 미니 인도어 퍼피 체중별 급여표 추가, 급여 계산기 기본 ME 3735 + kcal 누락 NaN 가드. 저장 구조·동기화·달력 로직 변경 없음. */
 /* =============== State =============== */
-const APP_VER='7.2.2', APP_DATE='2026-11-22';   /* V6.6: 앱 버전 — dev/VERSION 한 곳에서 빌드할 때 채움 */
-const DEFAULT_S = {profile:{name:'',birth:'',home:'',reg:''}, vet:{main:'',e24:''}, checks:{}, vax:{}, daily:{}, weight:[], visits:[], expenses:[], events:[], qlog:{}, awayCur:0, awayLog:{}, walkCur:0, walkLog:{}, sleepCur:0, sleepLog:{}, feed:{kcal:4000, meals:4, mealsAt:'', adult:0, adultMode:'auto', bcs:'ok', bcsAt:'', neut:0, treat:0, vetG:0, vetAt:''}, ntc:[], rep:{id:'',th:''}, notice:{text:'',by:'',at:0,day:''}, media:{url:''}, kgCur:0, kgLog:{}, kgCfg:{name:'도그스테이', pass:0, from:''}, marks:{}};
+const APP_VER='7.3.0', APP_DATE='2026-12-17';   /* V6.6: 앱 버전 — dev/VERSION 한 곳에서 빌드할 때 채움 */
+const DEFAULT_S = {profile:{name:'',birth:'',home:'',reg:''}, vet:{main:'',e24:''}, checks:{}, vax:{}, daily:{}, weight:[], visits:[], expenses:[], events:[], qlog:{}, awayCur:0, awayLog:{}, walkCur:0, walkLog:{}, sleepCur:0, sleepLog:{}, feed:{kcal:4000, meals:4, mealsAt:'', adult:0, adultMode:'auto', bcs:'ok', bcsAt:'', neut:0, treat:0, vetG:0, vetAt:''}, ntc:[], rep:{id:'',th:''}, notice:{text:'',by:'',at:0,day:''}, media:{url:''}, kgCur:0, kgLog:{}, kgCfg:{name:'도그스테이', pass:0, from:''}, marks:{}, board:{on:0, from:'', to:'', place:'', at:0}};
 let S = JSON.parse(JSON.stringify(DEFAULT_S));
 let storageOK = false, artOK = false, saveTimer = null, lastEditAt = 0;
 
@@ -13415,6 +13430,139 @@ function bindBath(){
     setTimeout(function(){ const g=document.getElementById('l-groom'); if(!g) return; try{ g.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){ g.scrollIntoView(); } }, 80);
   });
 }
+</script>
+
+<style id="v730css">
+/* ================= V7.3.0 — 호텔링 모드 (2026-12-17) ================= V6 토큰만 사용 */
+body.boarding #tab-home > :not(#hxHero):not(#homeNotice):not(#homeChat):not(#boardCard):not(.sec-h):not(#photoStrip){display:none !important;}
+#boardCard:empty{display:none;}
+.bd-card{position:relative; overflow:hidden; border-radius:22px; padding:18px 18px 16px; margin:0 0 14px;
+  background:linear-gradient(155deg, var(--card) 0%, var(--card) 55%, var(--tint-fill) 100%); color:var(--label);}
+.bd-card::after{content:""; position:absolute; right:-38px; top:-38px; width:150px; height:150px; border-radius:50%; background:var(--tint-fill); pointer-events:none;}
+.bd-kick{font-size:11px; font-weight:700; letter-spacing:.14em; color:var(--tint); text-transform:uppercase; display:flex; align-items:center; gap:6px;}
+.bd-kick i{width:7px; height:7px; border-radius:50%; background:var(--tint); display:inline-block; animation:bdPulse 2.2s ease-in-out infinite;}
+@keyframes bdPulse{0%,100%{opacity:1; transform:scale(1);} 50%{opacity:.35; transform:scale(.7);}}
+@media (prefers-reduced-motion: reduce){ .bd-kick i{animation:none;} }
+.bd-top{display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-top:8px; position:relative; z-index:1;}
+.bd-tt b{display:block; font-size:22px; font-weight:700; letter-spacing:-.02em; line-height:1.25;}
+.bd-tt span{display:block; font-size:14px; color:var(--label2); margin-top:3px;}
+.bd-dd{text-align:right; flex:0 0 auto;}
+.bd-dd b{display:block; font-size:34px; font-weight:700; letter-spacing:-.03em; line-height:1; color:var(--tint); font-variant-numeric:tabular-nums;}
+.bd-dd span{display:block; font-size:12px; color:var(--label2); margin-top:4px;}
+.bd-bar{position:relative; z-index:1; height:6px; border-radius:3px; background:var(--fill2); margin:14px 0 6px; overflow:hidden;}
+.bd-bar i{display:block; height:100%; border-radius:3px; background:var(--tint); transition:width .4s ease;}
+.bd-days{position:relative; z-index:1; display:flex; justify-content:space-between; font-size:12px; color:var(--label2);}
+.bd-acts{position:relative; z-index:1; display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px;}
+.bd-act{display:flex; align-items:center; justify-content:center; gap:7px; min-height:46px; border:none; border-radius:14px; font:inherit; font-size:15px; font-weight:600; cursor:pointer;
+  background:var(--tint-btn); color:#fff;}
+.bd-act.alt{background:var(--fill2); color:var(--label);}
+.bd-act:active{transform:scale(.98);}
+.bd-paused{position:relative; z-index:1; margin-top:14px; padding-top:12px; border-top:1px solid var(--sep); font-size:13px; color:var(--label2); line-height:1.5;}
+.bd-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:7px;}
+.bd-chips span{font-size:12px; padding:3px 9px; border-radius:999px; background:var(--fill3); color:var(--label2); text-decoration:line-through; text-decoration-color:var(--label3);}
+.bd-foot{position:relative; z-index:1; display:flex; justify-content:flex-end; gap:14px; margin-top:10px;}
+.bd-foot button{border:none; background:none; font:inherit; font-size:13px; color:var(--tint); padding:4px 0; cursor:pointer;}
+.bd-foot button.dim{color:var(--label2);}
+.bd-set .bd-on{color:var(--tint); font-weight:600;}
+</style>
+
+<script>/* V7.3.0 (2026-12-17): 호텔링 모드 (앱 설계 D00 예외: 이번 기능만 웹 반영).
+   S.board={on, from, to, place, at} — 두 폰 동기화(기존 병합 그대로). 켜져 있고 오늘이 맡긴 날~데려오는 날 안이면 '호텔링 중'.
+   - 홈: 대표사진·공지·채팅·호텔링 카드·최근 사진만 표시. 지금 카드(식사 마감·공복 경고)·기록 버튼·오늘 리본·D-day·산책 카드·홈캠은 숨김(CSS 한 줄, 데이터는 그대로).
+   - 호텔링 카드: 맡긴 곳·기간·데려오는 날까지 D-n·진행 막대, 사진/영상 올리기(앨범의 기존 업로드 그대로 호출).
+   - 데려오는 날이 지나면 자동으로 원래 홈. 설정 → '호텔링 모드'에서 시작·수정·끝내기.
+   기록 데이터·급여 계산·동기화 엔진·PVER(690) 변경 없음. */
+(function(){
+  const WD=['일','월','화','수','목','금','토'];
+  function bd(){ if(!S.board || typeof S.board!=='object') S.board={on:0, from:'', to:'', place:'', at:0}; return S.board; }
+  function d0(k){ return k? new Date(k+'T00:00:00') : null; }
+  function md(k){ const d=d0(k); return d? (d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+')' : ''; }
+  function diff(a,b){ return Math.round((d0(b)-d0(a))/86400000); }
+  function addDays(k,n){ const d=d0(k); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function state(){ const b=bd(), t=todayKey();
+    if(!b.on || !b.to) return 'off';
+    if(t>b.to) return 'done';
+    if(b.from && t<b.from) return 'soon';
+    return 'on'; }
+  window.boardActive=function(){ return state()==='on'; };
+
+  function card(){
+    const b=bd(), t=todayKey(), name=(S.profile&&S.profile.name)||'빼꼼';
+    const from=b.from||t, total=Math.max(1, diff(from,b.to)), done=Math.min(total, Math.max(0, diff(from,t)));
+    const left=diff(t,b.to);
+    const dd = left<=0? '오늘' : 'D-'+left, ddSub = left<=0? '데려오는 날' : md(b.to)+' 데려와요';
+    const pct=Math.round(done/total*100);
+    return '<div class="bd-card" role="region" aria-label="호텔링 중">'
+      +'<div class="bd-kick"><i></i>Hotel stay</div>'
+      +'<div class="bd-top"><div class="bd-tt"><b>'+esc(name)+(((name.charCodeAt(name.length-1)-0xAC00)%28>0 && name.charCodeAt(name.length-1)>=0xAC00)? '이는' : '는')+' 호텔링 중</b><span>'+esc(b.place||'맡긴 곳')+' · '+md(from)+' – '+md(b.to)+'</span></div>'
+      +'<div class="bd-dd"><b>'+dd+'</b><span>'+ddSub+'</span></div></div>'
+      +'<div class="bd-bar"><i style="width:'+pct+'%"></i></div>'
+      +'<div class="bd-days"><span>'+(done+1)+'일째</span><span>총 '+(total+1)+'일</span></div>'
+      +'<div class="bd-acts"><button class="bd-act" type="button" data-bd="photo">📷 사진 올리기</button><button class="bd-act alt" type="button" data-bd="video">🎥 영상 올리기</button></div>'
+      +'<div class="bd-paused">데려올 때까지 쉬는 항목 — 기록은 지워지지 않고, 돌아오면 그대로 이어집니다.'
+      +'<div class="bd-chips"><span>식사·공복 알림</span><span>배변</span><span>수면</span><span>산책</span><span>오늘 리본</span><span>D-day·할 일</span></div></div>'
+      +'<div class="bd-foot"><button type="button" class="dim" data-bd="edit">기간 수정</button><button type="button" data-bd="end">데려왔어요 · 끝내기</button></div>'
+      +'</div>';
+  }
+  function setPaint(){
+    const b=bd(), st=state(), t=todayKey();
+    const f=document.getElementById('bdFrom'), to=document.getElementById('bdTo'), pl=document.getElementById('bdPlace');
+    const ae=document.activeElement;
+    const typing = ae && (ae===f || ae===to || ae===pl);
+    if(f && !typing){
+      const live = st==='on' || st==='soon';
+      f.value = live? (b.from||t) : t;
+      to.value = live? b.to : '';
+      pl.value = live? (b.place||'') : (b.place || (S.kgCfg&&S.kgCfg.name) || '');
+    }
+    const sv=document.getElementById('bdSave'), en=document.getElementById('bdEnd'), stt=document.getElementById('bdStat');
+    if(sv) sv.textContent = (st==='on'||st==='soon')? '기간 저장' : '호텔링 시작';
+    if(en) en.hidden = !(st==='on'||st==='soon');
+    if(stt) stt.innerHTML = st==='on'? '<span class="bd-on">● 호텔링 중</span> · '+md(b.to)+'에 자동으로 원래 홈으로 돌아갑니다.'
+      : st==='soon'? '<span class="bd-on">예약됨</span> · '+md(b.from)+'부터 호텔링 화면으로 바뀝니다.'
+      : '꺼짐';
+  }
+  window.boardPaint=function(){
+    const on=state()==='on';
+    document.body.classList.toggle('boarding', on);
+    const el=document.getElementById('boardCard');
+    if(el) el.innerHTML = on? card() : '';
+    setPaint();
+  };
+  async function end(){
+    const ok = (typeof uiConfirm==='function')? await uiConfirm({msg:'호텔링을 끝내고 원래 홈으로 돌아갈까요? 식사·배변·수면 기록이 다시 시작됩니다.', ok:'끝내기'}) : confirm('호텔링을 끝낼까요?');
+    if(!ok) return;
+    const b=bd(); b.on=0; b.at=Date.now();
+    saveState(); try{ renderAll(); }catch(e){} boardPaint();
+    try{ uiToast('다시 만났네요 — 원래 홈으로 돌아왔어요'); }catch(e){}
+  }
+  function save(){
+    const f=(document.getElementById('bdFrom').value||'').trim(), to=(document.getElementById('bdTo').value||'').trim(), pl=(document.getElementById('bdPlace').value||'').trim();
+    if(!to){ alert('데려오는 날을 입력해 주세요.'); return; }
+    if(f && to<f){ alert('데려오는 날이 맡긴 날보다 빠릅니다.'); return; }
+    if(to<todayKey()){ alert('데려오는 날이 이미 지났습니다.'); return; }
+    const b=bd(); b.on=1; b.from=f||todayKey(); b.to=to; b.place=pl; b.at=Date.now();
+    saveState(); try{ renderAll(); }catch(e){} boardPaint();
+    if(state()==='on'){ try{ goTab('home'); }catch(e){} try{ uiToast('호텔링 모드 — '+md(to)+'까지 홈이 호텔링 화면으로 바뀝니다'); }catch(e){} }
+    else { try{ uiToast(md(b.from)+'부터 호텔링 화면으로 바뀝니다'); }catch(e){} }
+  }
+  function upload(kind){
+    const btn=document.getElementById(kind==='video'? 'albVidUp' : 'albPhotoBtn');
+    if(btn) btn.click();      /* 기존 업로드 그대로(동기화·저장소 확인 포함). 사용자 탭 안에서 바로 호출해야 파일 선택창이 열림 */
+    try{ goTab('album'); }catch(e){}
+  }
+  document.addEventListener('click', function(e){
+    const b=e.target.closest('[data-bd]'); if(!b) return;
+    const a=b.dataset.bd;
+    if(a==='photo' || a==='video') upload(a);
+    else if(a==='end') end();
+    else if(a==='save') save();
+    else if(a==='edit'){ try{ goTab('settings'); }catch(x){} setTimeout(function(){ const s=document.getElementById('bdSec'); if(s) s.scrollIntoView({behavior:'smooth', block:'start'}); }, 120); }
+  });
+  try{ RENDERS.push(['호텔링', function(){ boardPaint(); }]); }catch(e){}
+  document.addEventListener('DOMContentLoaded', function(){ try{ boardPaint(); }catch(e){} });
+  setInterval(function(){ try{ const on=state()==='on'; if(on!==document.body.classList.contains('boarding')) boardPaint(); }catch(e){} }, 60000);
+})();
 </script>
 </body>
 </html>
