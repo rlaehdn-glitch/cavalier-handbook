@@ -4781,7 +4781,7 @@ if(window.customElements && !customElements.get('video-stream')){ customElements
 /* V5.8 (2026-08-21): 접종 실기록 반영(2차 08.07 종합+코로나1차, 3차 08.21 종합+코로나2차, 4차 09.04 예약, 넥스가드 스펙트라 매월 21일, 코로나 보강 2027.08.21),
    04장 미니 인도어 퍼피 체중별 급여표 추가, 급여 계산기 기본 ME 3735 + kcal 누락 NaN 가드. 저장 구조·동기화·달력 로직 변경 없음. */
 /* =============== State =============== */
-const APP_VER='7.3.0', APP_DATE='2026-12-17';   /* V6.6: 앱 버전 — dev/VERSION 한 곳에서 빌드할 때 채움 */
+const APP_VER='7.3.1', APP_DATE='2026-12-17';   /* V6.6: 앱 버전 — dev/VERSION 한 곳에서 빌드할 때 채움 */
 const DEFAULT_S = {profile:{name:'',birth:'',home:'',reg:''}, vet:{main:'',e24:''}, checks:{}, vax:{}, daily:{}, weight:[], visits:[], expenses:[], events:[], qlog:{}, awayCur:0, awayLog:{}, walkCur:0, walkLog:{}, sleepCur:0, sleepLog:{}, feed:{kcal:4000, meals:4, mealsAt:'', adult:0, adultMode:'auto', bcs:'ok', bcsAt:'', neut:0, treat:0, vetG:0, vetAt:''}, ntc:[], rep:{id:'',th:''}, notice:{text:'',by:'',at:0,day:''}, media:{url:''}, kgCur:0, kgLog:{}, kgCfg:{name:'도그스테이', pass:0, from:''}, marks:{}, board:{on:0, from:'', to:'', place:'', at:0}};
 let S = JSON.parse(JSON.stringify(DEFAULT_S));
 let storageOK = false, artOK = false, saveTimer = null, lastEditAt = 0;
@@ -13466,7 +13466,9 @@ body.boarding #tab-home > :not(#hxHero):not(#homeNotice):not(#homeChat):not(#boa
 .bd-set .bd-on{color:var(--tint); font-weight:600;}
 </style>
 
-<script>/* V7.3.0 (2026-12-17): 호텔링 모드 (앱 설계 D00 예외: 이번 기능만 웹 반영).
+<script>/* V7.3.1 (2026-12-17): V7.3.0 배포 때 shorts.js 버전 표기(SXV)를 같이 올리지 않아 '쇼츠 파일 버전이 다릅니다' 알림이 뜨던 문제 — shorts.js SXV를 본체와 같은 7.3.1로. 쇼츠·본체 동작 변경 없음.
+   새 번호(7.3.1)로 올려 shorts.js?v= 주소도 바뀌므로, 옛 7.3.0 주소에 캐시된 shorts.js(V7.2.2)를 다시 받지 않음. */
+/* V7.3.0 (2026-12-17): 호텔링 모드 (앱 설계 D00 예외: 이번 기능만 웹 반영).
    S.board={on, from, to, place, at} — 두 폰 동기화(기존 병합 그대로). 켜져 있고 오늘이 맡긴 날~데려오는 날 안이면 '호텔링 중'.
    - 홈: 대표사진·공지·채팅·호텔링 카드·최근 사진만 표시. 지금 카드(식사 마감·공복 경고)·기록 버튼·오늘 리본·D-day·산책 카드·홈캠은 숨김(CSS 한 줄, 데이터는 그대로).
    - 호텔링 카드: 맡긴 곳·기간·데려오는 날까지 D-n·진행 막대, 사진/영상 올리기(앨범의 기존 업로드 그대로 호출).
